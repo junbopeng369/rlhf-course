@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLHF 可视化课程</title>
+<style>
+  :root {
+    --bg: #0E1117; --panel: #151a23; --panel2: #1C2230; --line: #2a3142;
+    --text: #e6e6e6; --muted: #8b93a7; --blue: #58C4DD; --yellow: #F4D345;
+    --green: #83C167; --pink: #E07AC0; --gold: #F0AC5F; --red: #FC6255;
+    --accent: var(--blue);
+    --purple: #9A72AC; --teal: #5CD0B3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+    line-height: 1.75; display: flex;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  code, .mono { font-family: Menlo, Consolas, monospace; font-size: .92em; }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; color: var(--yellow); }
+
+  /* ---------- sidebar ---------- */
+  #side {
+    width: 300px; flex-shrink: 0; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-right: 1px solid var(--line); padding: 22px 16px 40px;
+  }
+  #side .brand { cursor: pointer; margin-bottom: 18px; }
+  #side .brand h1 { font-size: 18px; margin: 0; line-height: 1.4; }
+  #side .brand p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .progress { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin: 14px 0 4px; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, var(--blue), var(--green)); width: 0; transition: width .4s; }
+  .progress-label { font-size: 12px; color: var(--muted); }
+  .part { margin-top: 18px; font-size: 12px; color: var(--muted); letter-spacing: .05em; }
+  .ep-link {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin: 3px 0;
+    border-radius: 8px; color: var(--text); font-size: 14px; cursor: pointer; border: 1px solid transparent;
+  }
+  .ep-link:hover { background: var(--panel2); }
+  .ep-link.active { background: var(--panel2); border-color: var(--line); }
+  .ep-link .num {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12px; flex-shrink: 0; border: 2px solid var(--c); color: var(--c);
+  }
+  .ep-link.done .num { background: var(--c); color: #111; }
+  .ep-link .t { flex: 1; line-height: 1.35; }
+  .side-extra { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  /* ---------- main ---------- */
+  #main { flex: 1; height: 100vh; overflow-y: auto; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 36px 80px; }
+  .eyebrow { color: var(--accent); font-size: 14px; letter-spacing: .08em; }
+  h2.title { font-size: 32px; margin: 4px 0 2px; line-height: 1.35; }
+  .en { color: var(--muted); font-size: 15px; }
+  .video-box {
+    margin: 22px 0 10px; border-radius: 12px; overflow: hidden; background: #000;
+    border: 1px solid var(--line); aspect-ratio: 16 / 9; position: relative;
+  }
+  video { width: 100%; height: 100%; display: block; background: #000; }
+  .video-missing {
+    position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+    color: var(--muted); padding: 20px;
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; font-family: inherit;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  .spacer { flex: 1; }
+  .intro {
+    font-size: 17px; margin: 26px 0; padding: 18px 22px; background: var(--panel);
+    border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0;
+  }
+  h3 { font-size: 21px; margin: 34px 0 10px; display: flex; align-items: center; gap: 10px; }
+  h3::before { content: ""; width: 6px; height: 22px; background: var(--accent); border-radius: 3px; }
+  .sec h4 { font-size: 17px; margin: 22px 0 6px; color: var(--accent); }
+  .sec p { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .card b { color: var(--yellow); display: block; margin-bottom: 2px; }
+  .card span { color: #c9ccd6; font-size: 14px; }
+  .formula {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 18px; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline;
+  }
+  .formula .f { font-family: Menlo, Consolas, monospace; color: var(--yellow); font-size: 16px; }
+  .formula .d { color: var(--muted); font-size: 14px; }
+  ul.take { padding-left: 0; list-style: none; }
+  ul.take li { padding: 8px 0 8px 32px; position: relative; border-bottom: 1px dashed var(--line); }
+  ul.take li::before {
+    content: "✓"; position: absolute; left: 4px; top: 8px; color: var(--green); font-weight: bold;
+  }
+  .quiz { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; overflow: hidden; }
+  .quiz .q { padding: 12px 16px; cursor: pointer; display: flex; gap: 10px; }
+  .quiz .q::before { content: "Q"; color: var(--accent); font-weight: bold; }
+  .quiz .a { display: none; padding: 0 16px 14px 40px; color: var(--green); }
+  .quiz.open .a { display: block; }
+  .quiz .hint { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 44px; }
+  .nav .btn { padding: 12px 18px; font-size: 15px; max-width: 48%; }
+  .src { color: var(--muted); font-size: 14px; margin-top: 30px; }
+
+  /* home */
+  .hero { padding: 30px 0 10px; }
+  .hero h2 { font-size: 38px; margin: 0; line-height: 1.3; }
+  .hero p { color: #c9ccd6; font-size: 17px; }
+  .tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0; }
+  .tri .card { text-align: center; padding: 20px; }
+  .tri .card .big { font-size: 26px; font-weight: bold; }
+  .part-block { margin-top: 26px; }
+  .part-block h4 { color: var(--muted); font-weight: normal; margin: 0 0 8px; font-size: 14px; }
+  .ep-card { cursor: pointer; transition: border-color .2s, transform .2s; border-top: 3px solid var(--c); }
+  .ep-card:hover { transform: translateY(-2px); border-color: var(--c); }
+  .ep-card .n { color: var(--c); font-size: 13px; }
+  .ep-card .tt { font-size: 16px; font-weight: bold; margin: 2px 0 4px; color: var(--text); }
+  .ep-card .dur { font-size: 12px; color: var(--muted); }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--green); color: #111; margin-left: 6px; }
+  input.search {
+    width: 100%; padding: 10px 14px; font-size: 15px; background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; font-family: inherit; margin: 10px 0 18px;
+  }
+  .gl-ep { color: var(--muted); font-size: 12px; cursor: pointer; }
+  @media (max-width: 860px) {
+    body { display: block; }
+    #side { width: 100%; height: auto; }
+    #main { height: auto; }
+    .tri { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<nav id="side"></nav>
+<main id="main"><div class="wrap" id="view"></div></main>
+
+<script src="content.js"></script>
+<script>
+const C = window.COURSE;
+const EP = Object.fromEntries(C.episodes.map(e => [e.n, e]));
+const pad = n => String(n).padStart(2, "0");
+const videoSrc = n => `videos/ep${pad(n)}.mp4`;
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("rlhf:" + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem("rlhf:" + k, JSON.stringify(v)); },
+};
+const done = () => new Set(store.get("done", []));
+function markDone(n, val = true) {
+  const s = done(); val ? s.add(n) : s.delete(n); store.set("done", [...s]); renderSide();
+}
+const fmt = s => isFinite(s) ? `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}` : "";
+const durations = store.get("durations", {});
+
+// probe durations once (metadata only)
+C.episodes.forEach(e => {
+  const v = document.createElement("video");
+  v.preload = "metadata"; v.src = videoSrc(e.n);
+  v.onloadedmetadata = () => { durations[e.n] = v.duration; store.set("durations", durations); if (!location.hash || location.hash === "#/") renderHome(); };
+});
+
+function renderSide() {
+  const d = done(), cur = currentEp();
+  let h = `<div class="brand" onclick="go('')"><h1>${C.title}</h1><p>${C.subtitle}</p></div>
+    <div class="progress"><div style="width:${d.size / C.episodes.length * 100}%"></div></div>
+    <div class="progress-label">已完成 ${d.size} / ${C.episodes.length} 集</div>`;
+  for (const p of C.parts) {
+    h += `<div class="part">${p.name}</div>`;
+    for (const n of p.eps) {
+      const e = EP[n];
+      h += `<div class="ep-link ${d.has(n) ? "done" : ""} ${cur === n ? "active" : ""}" style="--c:${e.color}" onclick="go('ep/${n}')">
+        <span class="num">${d.has(n) ? "✓" : n}</span><span class="t">${e.title}</span></div>`;
+    }
+  }
+  h += `<div class="side-extra">
+    <div class="ep-link" style="--c:var(--yellow)" onclick="go('glossary')"><span class="num">词</span><span class="t">术语表</span></div>
+    <div class="ep-link" style="--c:var(--muted)" onclick="window.open('${C.source}')"><span class="num">↗</span><span class="t">原书网页</span></div>
+  </div>`;
+  document.getElementById("side").innerHTML = h;
+}
+
+function renderHome() {
+  document.documentElement.style.setProperty("--accent", "var(--blue)");
+  const d = done();
+  let h = `<div class="hero">
+    <div class="eyebrow">REINFORCEMENT LEARNING FROM HUMAN FEEDBACK · 可视化中文课程</div>
+    <h2>${C.title}</h2>
+    <p>${C.subtitle}。${C.episodes.length} 集 3Blue1Brown 风格动画，对应 Nathan Lambert 的教材《RLHF Book》全部章节：从“语言模型怎么说话”，一路讲到奖励模型、PPO / GRPO、DPO、推理模型、合成数据、过度优化和评测。不需要任何机器学习基础。</p>
+  </div>
+  <h3>贯穿全课的三步流水线</h3>
+  <div class="tri">
+    <div class="card"><div class="big" style="color:var(--blue)">① SFT</div><span>先教会模型“有问必答”</span></div>
+    <div class="card"><div class="big" style="color:var(--gold)">② 奖励模型</div><span>把人的偏好变成一个分数</span></div>
+    <div class="card"><div class="big" style="color:var(--green)">③ 强化学习</div><span>让模型朝高分的方向进化</span></div>
+  </div>
+  <p style="color:#c9ccd6">后面所有章节，都是在这三步里的某一步“放大”或“替换”：DPO 省掉奖励模型，RLVR 用可验证的答案代替奖励模型，合成数据取代人类标注，正则化和过度优化则是在管住第三步。</p>`;
+  const next = C.episodes.find(e => !d.has(e.n));
+  if (next) h += `<p><button class="btn on" onclick="go('ep/${next.n}')">${d.size ? "继续学习" : "开始学习"}：第 ${next.n} 集 · ${next.title} →</button></p>`;
+  for (const p of C.parts) {
+    h += `<div class="part-block"><h4>${p.name}</h4><div class="grid">`;
+    for (const n of p.eps) {
+      const e = EP[n];
+      h += `<div class="card ep-card" style="--c:${e.color}" onclick="go('ep/${n}')">
+        <div class="n">第 ${n} 集${e.chapter ? " · " + e.chapter : ""} ${d.has(n) ? '<span class="badge">已看完</span>' : ""}</div>
+        <div class="tt">${e.title}</div><span>${e.en}</span>
+        <div class="dur">${durations[n] ? "⏱ " + fmt(durations[n]) : ""}</div></div>`;
+    }
+    h += `</div></div>`;
+  }
+  h += `<p class="src">内容基于 Nathan Lambert 的 <a href="${C.source}" target="_blank">Reinforcement Learning from Human Feedback</a>（rlhfbook.com）。视频使用 ManimGL 制作，配音为微软 TTS。标有“示意”的例子和数值仅用于说明原理，不是实测数据。本课程是该教材的衍生作品，按其 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 协议共享：需署名、仅限非商业使用、以相同协议分享。</p>`;
+  view(h);
+}
+
+function renderEp(n) {
+  const e = EP[n];
+  if (!e) return go("");
+  document.documentElement.style.setProperty("--accent", e.color);
+  const d = done(), rate = store.get("rate", 1);
+  let h = `<div class="eyebrow">第 ${n} 集 / 共 ${C.episodes.length} 集${e.chapter ? " · " + e.chapter : ""}</div>
+    <h2 class="title">${e.title}</h2><div class="en">${e.en}</div>
+    <div class="video-box">
+      <video id="vid" controls preload="metadata" src="${videoSrc(n)}"></video>
+      <div class="video-missing" id="missing">视频文件 output/ep${pad(n)}.mp4 未找到或正在重新渲染。<br>请稍后刷新。</div>
+    </div>
+    <div class="controls">倍速
+      ${[0.75, 1, 1.25, 1.5, 2].map(r => `<button class="btn rate ${r === rate ? "on" : ""}" data-r="${r}">${r}×</button>`).join("")}
+      <span class="spacer"></span>
+      <button class="btn" id="doneBtn">${d.has(n) ? "✓ 已看完（点击取消）" : "标记为已看完"}</button>
+    </div>
+    <div class="intro">${e.intro}</div>
+    <h3>本集讲解</h3><div class="sec">`;
+  for (const s of e.sections) h += `<h4>${s.h}</h4>` + s.p.map(x => `<p>${x}</p>`).join("");
+  h += `</div><h3>核心概念</h3><div class="grid">` +
+    e.concepts.map(([k, v]) => `<div class="card"><b>${k}</b><span>${v}</span></div>`).join("") + `</div>`;
+  if (e.formulas.length) {
+    h += `<h3>关键公式</h3>` + e.formulas.map(([f, dsc]) =>
+      `<div class="formula"><span class="f">${f}</span><span class="d">${dsc}</span></div>`).join("");
+  }
+  h += `<h3>本集要点</h3><ul class="take">` + e.takeaways.map(t => `<li>${t}</li>`).join("") + `</ul>`;
+  h += `<h3>自测一下</h3>` + e.quiz.map(([q, a]) =>
+    `<div class="quiz"><div class="q">${q}<span class="hint">点击看答案</span></div><div class="a">${a}</div></div>`).join("");
+  h += `<p class="src">对应原书章节：<a href="${e.url || C.source}" target="_blank">${e.source}</a></p>`;
+  const idx = C.episodes.findIndex(x => x.n === n);
+  const prev = C.episodes[idx - 1], next = C.episodes[idx + 1];
+  h += `<div class="nav">
+    ${prev ? `<button class="btn" onclick="go('ep/${prev.n}')">← 第 ${prev.n} 集 · ${prev.title}</button>` : "<span></span>"}
+    ${next ? `<button class="btn on" onclick="go('ep/${next.n}')">第 ${next.n} 集 · ${next.title} →</button>` : `<button class="btn on" onclick="go('glossary')">全课完 · 去看术语表 →</button>`}
+  </div>`;
+  view(h);
+
+  const v = document.getElementById("vid");
+  v.playbackRate = rate;
+  v.onerror = () => { document.getElementById("missing").style.display = "grid"; };
+  const posKey = "pos:" + n;
+  v.onloadedmetadata = () => {
+    durations[n] = v.duration; store.set("durations", durations);
+    const p = store.get(posKey, 0);
+    if (p > 5 && p < v.duration - 10) v.currentTime = p;
+    v.playbackRate = store.get("rate", 1);
+  };
+  let last = 0;
+  v.ontimeupdate = () => {
+    if (Math.abs(v.currentTime - last) > 3) { last = v.currentTime; store.set(posKey, v.currentTime); }
+    if (v.duration && v.currentTime / v.duration > 0.95 && !done().has(n)) {
+      markDone(n); document.getElementById("doneBtn").textContent = "✓ 已看完（点击取消）";
+    }
+  };
+  v.onended = () => store.set(posKey, 0);
+  document.querySelectorAll(".rate").forEach(b => b.onclick = () => {
+    const r = +b.dataset.r; store.set("rate", r); v.playbackRate = r;
+    document.querySelectorAll(".rate").forEach(x => x.classList.toggle("on", x === b));
+  });
+  document.getElementById("doneBtn").onclick = (ev) => {
+    const on = !done().has(n); markDone(n, on);
+    ev.target.textContent = on ? "✓ 已看完（点击取消）" : "标记为已看完";
+  };
+  document.querySelectorAll(".quiz .q").forEach(q => q.onclick = () => q.parentElement.classList.toggle("open"));
+}
+
+function renderGlossary() {
+  document.documentElement.style.setProperty("--accent", "var(--yellow)");
+  const all = C.episodes.flatMap(e => e.concepts.map(([k, v]) => ({ k, v, n: e.n })));
+  view(`<div class="eyebrow">GLOSSARY</div><h2 class="title">术语表</h2>
+    <div class="en">全课 ${all.length} 个核心概念，点击集数跳转到对应视频</div>
+    <input class="search" id="q" placeholder="搜索术语，例如 KL、PPO、奖励模型……">
+    <div class="grid" id="gl"></div>`);
+  const draw = (q = "") => {
+    const ql = q.toLowerCase();
+    document.getElementById("gl").innerHTML = all
+      .filter(x => !ql || (x.k + x.v).toLowerCase().includes(ql))
+      .map(x => `<div class="card"><b>${x.k}</b><span>${x.v}</span>
+        <div class="gl-ep" onclick="go('ep/${x.n}')">→ 第 ${x.n} 集 · ${EP[x.n].title}</div></div>`).join("")
+      || `<p style="color:var(--muted)">没有找到相关术语。</p>`;
+  };
+  draw();
+  document.getElementById("q").oninput = ev => draw(ev.target.value);
+}
+
+function view(html) {
+  document.getElementById("view").innerHTML = html;
+  document.getElementById("main").scrollTop = 0;
+}
+function currentEp() { const m = location.hash.match(/#\/ep\/(\d+)/); return m ? +m[1] : null; }
+function go(path) { location.hash = "#/" + path; }
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  if (h.startsWith("ep/")) renderEp(+h.slice(3));
+  else if (h === "glossary") renderGlossary();
+  else renderHome();
+  renderSide();
+}
+window.addEventListener("hashchange", route);
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT") return;
+  const n = currentEp();
+  if (!n) return;
+  const i = C.episodes.findIndex(x => x.n === n);
+  if (ev.key === "]" && C.episodes[i + 1]) go("ep/" + C.episodes[i + 1].n);
+  if (ev.key === "[" && C.episodes[i - 1]) go("ep/" + C.episodes[i - 1].n);
+});
+route();
+</script>
+</body>
+</html>
